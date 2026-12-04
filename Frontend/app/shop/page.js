@@ -5,7 +5,6 @@ import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import GlassNavbar from "../components/navbar"
 
-
 const API = process.env.NEXT_PUBLIC_API_URL
 
 export default function Shop() {
@@ -15,14 +14,16 @@ export default function Shop() {
     const [products, setProducts] = useState([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState("")
+    const [cartLoading, setCartLoading] = useState("")
+    const [message, setMessage] = useState("")
 
+    // FETCH PRODUCTS
     useEffect(() => {
 
         const getProducts = async () => {
 
             try {
 
-                // 1. Check user authentication
                 const authRes = await fetch(`${API}/shop`, {
                     credentials: "include"
                 })
@@ -32,7 +33,6 @@ export default function Shop() {
                     return
                 }
 
-                // 2. Fetch products created by admin
                 const res = await fetch(`${API}/products`, {
                     credentials: "include"
                 })
@@ -59,13 +59,65 @@ export default function Shop() {
 
     }, [router])
 
+
+    // ADD PRODUCT TO CART
+    const addToCart = async (productId) => {
+
+        try {
+
+            setCartLoading(productId)
+            setMessage("")
+
+            const res = await fetch(`${API}/cart/add`, {
+                method: "POST",
+
+                headers: {
+                    "Content-Type": "application/json"
+                },
+
+                credentials: "include",
+
+                body: JSON.stringify({
+                    productId
+                })
+            })
+
+            const data = await res.json()
+
+            if (res.status === 401) {
+                router.replace("/login")
+                return
+            }
+
+            if (!res.ok) {
+                setMessage(data.message || "Could not add product")
+                return
+            }
+
+            setMessage(data.message)
+
+        } catch (error) {
+
+            console.log("Add to cart error:", error)
+            setMessage("Something went wrong")
+
+        } finally {
+
+            setCartLoading("")
+
+        }
+    }
+
+
     return (
+
         <div className="min-h-screen bg-[#09090b] text-white px-5 py-12 md:px-12">
-            <GlassNavbar/>
+
+            <GlassNavbar />
 
             <div className="max-w-7xl mx-auto mt-20">
 
-                {/* Header */}
+                {/* HEADER */}
 
                 <div className="flex flex-col sm:flex-row sm:justify-between sm:items-center mb-12 gap-4">
 
@@ -85,7 +137,17 @@ export default function Shop() {
 
                 </div>
 
-                {/* Loading */}
+
+                {/* CART MESSAGE */}
+
+                {message && (
+                    <div className="mb-6 bg-indigo-500/10 border border-indigo-500/20 rounded-xl p-4 text-indigo-300">
+                        {message}
+                    </div>
+                )}
+
+
+                {/* LOADING */}
 
                 {loading && (
 
@@ -97,7 +159,8 @@ export default function Shop() {
 
                 )}
 
-                {/* Error */}
+
+                {/* ERROR */}
 
                 {!loading && error && (
 
@@ -107,7 +170,8 @@ export default function Shop() {
 
                 )}
 
-                {/* Empty */}
+
+                {/* EMPTY */}
 
                 {!loading && !error && products.length === 0 && (
 
@@ -125,7 +189,8 @@ export default function Shop() {
 
                 )}
 
-                {/* Products */}
+
+                {/* PRODUCTS */}
 
                 {!loading && !error && products.length > 0 && (
 
@@ -138,7 +203,7 @@ export default function Shop() {
                                 className="group bg-[#18181b] border border-zinc-800 rounded-2xl overflow-hidden hover:border-indigo-500/50 transition-all duration-300"
                             >
 
-                                {/* Product Image */}
+                                {/* IMAGE */}
 
                                 <div className="h-60 overflow-hidden bg-zinc-900">
 
@@ -150,7 +215,8 @@ export default function Shop() {
 
                                 </div>
 
-                                {/* Product Details */}
+
+                                {/* DETAILS */}
 
                                 <div className="p-5">
 
@@ -158,13 +224,14 @@ export default function Shop() {
                                         {product.category}
                                     </p>
 
-                                    <h2 className="text-xl font-semibold mt-2 group-hover:text-indigo-400 transition">
+                                    <h2 className="text-xl font-semibold mt-2">
                                         {product.name}
                                     </h2>
 
                                     <p className="text-zinc-400 text-sm mt-3 leading-relaxed line-clamp-2">
                                         {product.description}
                                     </p>
+
 
                                     <div className="flex justify-between items-center mt-7">
 
@@ -189,6 +256,27 @@ export default function Shop() {
                                         </span>
 
                                     </div>
+
+
+                                    {/* ADD TO CART BUTTON */}
+
+                                    <button
+                                        onClick={() => addToCart(product._id)}
+                                        disabled={
+                                            product.stock < 1 ||
+                                            cartLoading === product._id
+                                        }
+                                        className="w-full mt-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:bg-zinc-700 disabled:text-zinc-400 transition font-semibold"
+                                    >
+
+                                        {cartLoading === product._id
+                                            ? "Adding..."
+                                            : product.stock < 1
+                                            ? "Out of Stock"
+                                            : "Add to Cart"
+                                        }
+
+                                    </button>
 
                                 </div>
 

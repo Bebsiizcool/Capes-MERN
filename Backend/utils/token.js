@@ -1,10 +1,16 @@
 const jwt = require("jsonwebtoken")
 
-const generatetoken = ((user)=>{
+const generatetoken = (user) => {
     return jwt.sign(
-        {email: user.email},
-        process.env.JWT_TOKEN
+        {
+            id: user._id,
+            email: user.email
+        },
+        process.env.JWT_TOKEN,
+        {
+            expiresIn: "7d"
+        }
     )
-})
+}
 
 module.exports = generatetoken

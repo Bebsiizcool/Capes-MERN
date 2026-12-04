@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 
 const API = process.env.NEXT_PUBLIC_API_URL;
@@ -39,8 +38,37 @@ export default function GlassNavbar({
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [checkingAuth, setCheckingAuth] = useState(true);
   const [loggingOut, setLoggingOut] = useState(false);
+  const [cartCount, setCartCount] = useState(0);
 
-  // Check authentication
+  // GET CART COUNT
+  const getCartCount = useCallback(async () => {
+    try {
+      const res = await fetch(`${API}/cart`, {
+        method: "GET",
+        credentials: "include",
+      });
+
+      if (!res.ok) {
+        setCartCount(0);
+        return;
+      }
+
+      const data = await res.json();
+
+      if (data.success) {
+        const totalItems = data.cart.reduce(
+          (total, item) => total + item.quantity,
+          0
+        );
+
+        setCartCount(totalItems);
+      }
+    } catch (error) {
+      console.log("Cart count error:", error);
+    }
+  }, []);
+
+  // CHECK AUTHENTICATION
   useEffect(() => {
     const checkUser = async () => {
       try {
@@ -50,6 +78,10 @@ export default function GlassNavbar({
         });
 
         setIsLoggedIn(res.ok);
+
+        if (res.ok) {
+          await getCartCount();
+        }
       } catch (error) {
         console.log("Authentication error:", error);
         setIsLoggedIn(false);
@@ -59,9 +91,24 @@ export default function GlassNavbar({
     };
 
     checkUser();
-  }, []);
+  }, [getCartCount]);
 
-  // Navbar scroll effect
+  // LISTEN FOR CART UPDATES
+  useEffect(() => {
+    const handleCartUpdate = () => {
+      if (isLoggedIn) {
+        getCartCount();
+      }
+    };
+
+    window.addEventListener("cartUpdated", handleCartUpdate);
+
+    return () => {
+      window.removeEventListener("cartUpdated", handleCartUpdate);
+    };
+  }, [isLoggedIn, getCartCount]);
+
+  // NAVBAR SCROLL EFFECT
   useEffect(() => {
     const handleScroll = () => {
       setScrolled(window.scrollY > 12);
@@ -76,7 +123,7 @@ export default function GlassNavbar({
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
-  // Logout function
+  // LOGOUT
   const handleLogout = async () => {
     try {
       setLoggingOut(true);
@@ -91,11 +138,11 @@ export default function GlassNavbar({
       }
 
       setIsLoggedIn(false);
+      setCartCount(0);
       setOpen(false);
 
       router.push("/login");
       router.refresh();
-
     } catch (error) {
       console.log("Logout error:", error);
     } finally {
@@ -105,6 +152,44 @@ export default function GlassNavbar({
 
   const focus =
     "focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--acc)]";
+
+  // CART BUTTON
+  const CartButton = ({ mobile = false }) => (
+    <button
+      onClick={() => {
+        setOpen(false);
+        router.push("/cart");
+      }}
+      className={`relative flex items-center justify-center gap-2 rounded-lg border border-white/20 px-4 py-2 text-sm font-semibold transition hover:bg-white/10 ${focus} ${
+        mobile ? "flex-1 py-2.5" : ""
+      }`}
+    >
+      <svg
+        viewBox="0 0 24 24"
+        className="h-5 w-5"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 3h2l2.4 12.2a2 2 0 0 0 2 1.6h8.8a2 2 0 0 0 2-1.6L22 7H6" />
+        <circle cx="10" cy="21" r="1" />
+        <circle cx="18" cy="21" r="1" />
+      </svg>
+
+      Cart
+
+      {cartCount > 0 && (
+        <span
+          className="absolute -right-2 -top-2 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-[#1a1208]"
+          style={{ background: accent }}
+        >
+          {cartCount > 99 ? "99+" : cartCount}
+        </span>
+      )}
+    </button>
+  );
 
   return (
     <header
@@ -120,15 +205,16 @@ export default function GlassNavbar({
           className="flex items-center justify-between px-4 py-3 text-[#f6efe6]"
           aria-label="Main"
         >
-          {/* Logo */}
+          {/* LOGO */}
           <a href="/" className={`flex items-center gap-3 rounded-lg ${focus}`}>
             <Logo accent={accent} />
+
             <span className="font-serif text-xl font-semibold tracking-tight">
               GetCapes
             </span>
           </a>
 
-          {/* Desktop Links */}
+          {/* DESKTOP LINKS */}
           <ul className="hidden items-center gap-8 md:flex">
             {LINKS.map((l) => (
               <li key={l.href}>
@@ -142,18 +228,21 @@ export default function GlassNavbar({
             ))}
           </ul>
 
-          {/* Desktop Buttons */}
+          {/* DESKTOP BUTTONS */}
           <div className="hidden items-center gap-3 md:flex">
-
             {!checkingAuth && (
               isLoggedIn ? (
-                <button
-                  onClick={handleLogout}
-                  disabled={loggingOut}
-                  className={`rounded-lg border border-red-400/30 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50 ${focus}`}
-                >
-                  {loggingOut ? "Logging out..." : "Logout"}
-                </button>
+                <>
+                  <CartButton />
+
+                  <button
+                    onClick={handleLogout}
+                    disabled={loggingOut}
+                    className={`rounded-lg border border-red-400/30 px-4 py-2 text-sm font-semibold text-red-400 transition hover:bg-red-500/10 disabled:opacity-50 ${focus}`}
+                  >
+                    {loggingOut ? "Logging out..." : "Logout"}
+                  </button>
+                </>
               ) : (
                 <button
                   onClick={() => {
@@ -179,7 +268,7 @@ export default function GlassNavbar({
             </button>
           </div>
 
-          {/* Mobile Toggle */}
+          {/* MOBILE TOGGLE */}
           <button
             className={`grid h-10 w-10 place-items-center rounded-lg border border-white/20 md:hidden ${focus}`}
             aria-label={open ? "Close menu" : "Open menu"}
@@ -203,10 +292,9 @@ export default function GlassNavbar({
           </button>
         </nav>
 
-        {/* Mobile Menu */}
+        {/* MOBILE MENU */}
         {open && (
           <div className="border-t border-white/15 px-4 pb-4 pt-3 text-[#f6efe6] md:hidden">
-
             <ul className="mb-4 space-y-1">
               {LINKS.map((l) => (
                 <li key={l.href}>
@@ -222,16 +310,19 @@ export default function GlassNavbar({
             </ul>
 
             <div className="flex gap-3">
-
               {!checkingAuth && (
                 isLoggedIn ? (
-                  <button
-                    onClick={handleLogout}
-                    disabled={loggingOut}
-                    className={`flex-1 rounded-lg border border-red-400/30 px-4 py-2.5 text-sm font-semibold text-red-400 hover:bg-red-500/10 ${focus}`}
-                  >
-                    {loggingOut ? "Logging out..." : "Logout"}
-                  </button>
+                  <>
+                    <CartButton mobile />
+
+                    <button
+                      onClick={handleLogout}
+                      disabled={loggingOut}
+                      className={`flex-1 rounded-lg border border-red-400/30 px-4 py-2.5 text-sm font-semibold text-red-400 hover:bg-red-500/10 ${focus}`}
+                    >
+                      {loggingOut ? "Logging out..." : "Logout"}
+                    </button>
+                  </>
                 ) : (
                   <button
                     onClick={() => {
@@ -257,7 +348,6 @@ export default function GlassNavbar({
               >
                 Shop Now
               </button>
-
             </div>
           </div>
         )}

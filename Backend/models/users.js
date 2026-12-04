@@ -1,6 +1,7 @@
-const mongoose = require("mongoose")
+const mongoose = require("mongoose");
 
 const userModel = mongoose.Schema({
+
     name: {
         type: String,
         required: true
@@ -15,7 +16,24 @@ const userModel = mongoose.Schema({
     password: {
         type: String,
         required: true
-    }
-})
+    },
 
-module.exports = mongoose.model("users", userModel)
+    cart: [
+        {
+            product: {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "Product",
+                required: true
+            },
+
+            quantity: {
+                type: Number,
+                default: 1,
+                min: 1
+            }
+        }
+    ]
+
+});
+
+module.exports = mongoose.model("users", userModel);
